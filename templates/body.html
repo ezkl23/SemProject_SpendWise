@@ -1,0 +1,447 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>SpendWise: Personal Expense Tracker</title>
+
+    <link rel="stylesheet"
+    href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<!-- SIDEBAR -->
+
+<div class="sidebar">
+
+    <div class="logo">
+        <span class="logo-icon">₱</span>
+        <h2>SpendWise</h2>
+    </div>
+
+    <p class="menu-label">MENU</p>
+
+    <a href="#dashboard" class="menu-link">▦ Dashboard</a>
+    <a href="#add-expense" class="menu-link">＋ Add Expense</a>
+    <a href="#transactions" class="menu-link">▤ Transactions</a>
+    <a href="#budget" class="menu-link">▣ My Budget</a>
+    <a href="#categories" class="menu-link">◉ Categories</a>
+
+    <div class="sidebar-bottom">
+        <p>PERSONAL EXPENSE TRACKER</p>
+        <small>Manage your money wisely.</small>
+    </div>
+
+</div>
+
+
+<!-- MAIN CONTENT -->
+
+<div class="main-content" id="dashboard">
+
+    {% with messages = get_flashed_messages() %}
+        {% if messages %}
+            <div class="flash-message">
+                {{ messages[0] }}
+            </div>
+        {% endif %}
+    {% endwith %}
+
+
+    <header>
+
+        <div>
+            <h1>Dashboard</h1>
+            <p>Welcome to SpendWise!</p>
+        </div>
+
+        <div class="profile">
+            <div class="avatar">U</div>
+            <span>User</span>
+        </div>
+
+    </header>
+
+
+    <!-- WELCOME -->
+
+    <section class="welcome">
+
+        <div>
+            <p>PERSONAL FINANCE</p>
+            <h2>Take control of your expenses.</h2>
+            <span>Track your spending and manage your budget.</span>
+        </div>
+
+        <div class="welcome-icon">₱</div>
+
+    </section>
+
+
+    <!-- SUMMARY CARDS -->
+
+    <section class="summary">
+
+        <div class="summary-card">
+
+            <div class="card-top">
+                <span>Total Budget</span>
+                <div class="icon green">₱</div>
+            </div>
+
+            <h2>₱{{ "%.2f"|format(budget) }}</h2>
+            <p>Your available budget</p>
+
+        </div>
+
+
+        <div class="summary-card">
+
+            <div class="card-top">
+                <span>Total Expenses</span>
+                <div class="icon red">↘</div>
+            </div>
+
+            <h2>₱{{ "%.2f"|format(total_expenses) }}</h2>
+            <p>Your total spending</p>
+
+        </div>
+
+
+        <div class="summary-card">
+
+            <div class="card-top">
+                <span>Remaining Balance</span>
+                <div class="icon blue">₱</div>
+            </div>
+
+            <h2 class="remaining">
+                ₱{{ "%.2f"|format(remaining) }}
+            </h2>
+
+            <p>Money left in your budget</p>
+
+        </div>
+
+    </section>
+
+
+    <!-- BUDGET AND CATEGORIES -->
+
+    <section class="content-grid">
+
+        <div class="panel" id="budget">
+
+            <h3>My Budget</h3>
+
+            <form action="/set-budget" method="POST">
+
+                <label>Enter your total budget</label>
+
+                <input
+                    type="number"
+                    name="budget"
+                    placeholder="Enter budget amount"
+                    min="0.01"
+                    step="0.01"
+                    required
+                >
+
+                <button type="submit">Update Budget</button>
+
+            </form>
+
+
+            <!-- BUDGET RESET SETTINGS -->
+
+            <div class="budget-reset-settings">
+
+                <h4>Budget Restart Settings</h4>
+
+                <p>Choose how you want to restart your budget.</p>
+
+                <form action="/reset-mode" method="POST">
+
+                    <label>Restart Option</label>
+
+                    <select name="reset_mode">
+
+                        <option value="manual"
+                        {% if reset_mode == "manual" %}selected{% endif %}>
+                            Manual Restart
+                        </option>
+
+                        <option value="automatic"
+                        {% if reset_mode == "automatic" %}selected{% endif %}>
+                            Automatic Monthly Restart
+                        </option>
+
+                    </select>
+
+                    <button type="submit">Save Preference</button>
+
+                </form>
+
+
+                <form action="/reset-budget"
+                method="POST"
+                onsubmit="return confirm('Are you sure you want to restart your budget? All recorded expenses will be cleared.');">
+
+                    <button type="submit" class="reset-button">
+                        Restart Budget Now
+                    </button>
+
+                </form>
+
+
+                <p class="budget-note">
+
+                    {% if reset_mode == "automatic" %}
+
+                        Automatic monthly restart is enabled.
+
+                    {% else %}
+
+                        Manual restart is enabled.
+
+                    {% endif %}
+
+                </p>
+
+            </div>
+
+
+            <div class="budget-numbers">
+
+                <div>
+                    <small>Spent</small>
+                    <h2>₱{{ "%.2f"|format(total_expenses) }}</h2>
+                </div>
+
+                <div class="right">
+                    <small>Budget</small>
+                    <h2>₱{{ "%.2f"|format(budget) }}</h2>
+                </div>
+
+            </div>
+
+
+            <div class="progress-container">
+
+                <progress
+                    class="progress"
+                    value="{{ [percentage, 100]|min }}"
+                    max="100">
+                </progress>
+
+            </div>
+
+
+            <p class="budget-note">
+
+                {% if remaining < 0 %}
+
+                    Warning! You have exceeded your budget.
+
+                {% elif remaining == 0 and budget > 0 %}
+
+                    You have used your entire budget.
+
+                {% else %}
+
+                    You have used {{ "%.1f"|format(percentage) }}%
+                    of your budget.
+
+                {% endif %}
+
+            </p>
+
+        </div>
+
+
+        <!-- CATEGORIES -->
+
+        <div class="panel" id="categories">
+
+            <h3>Expense Categories</h3>
+
+            {% for category in categories %}
+
+                <div class="category">
+
+                    <span>{{ category }}</span>
+
+                    <strong>
+                        ₱{{ "%.2f"|format(category_totals[category]) }}
+                    </strong>
+
+                </div>
+
+            {% endfor %}
+
+        </div>
+
+    </section>
+
+
+    <!-- ADD EXPENSE -->
+
+    <section class="panel add-expense" id="add-expense">
+
+        <div class="panel-header">
+            <h3>Add New Expense</h3>
+        </div>
+
+
+        <form action="/add-expense" method="POST">
+
+            <div class="form-group">
+
+                <label>Expense Description</label>
+
+                <input
+                    type="text"
+                    name="description"
+                    placeholder="e.g. Lunch, Transportation"
+                    required
+                >
+
+            </div>
+
+
+            <div class="form-group">
+
+                <label>Category</label>
+
+                <select name="category" required>
+
+                    <option value="">Select Category</option>
+
+                    {% for category in categories %}
+
+                        <option value="{{ category }}">
+                            {{ category }}
+                        </option>
+
+                    {% endfor %}
+
+                </select>
+
+            </div>
+
+
+            <div class="form-group">
+
+                <label>Amount (₱)</label>
+
+                <input
+                    type="number"
+                    name="amount"
+                    placeholder="Enter amount"
+                    min="0.01"
+                    step="0.01"
+                    required
+                >
+
+            </div>
+
+
+            <div class="form-group">
+
+                <label>Date</label>
+
+                <input
+                    type="date"
+                    name="date"
+                    required
+                >
+
+            </div>
+
+
+            <button type="submit">＋ Add Expense</button>
+
+        </form>
+
+    </section>
+
+
+    <!-- TRANSACTIONS -->
+
+    <section class="panel transactions" id="transactions">
+
+        <div class="panel-header">
+
+            <div>
+                <h3>Expense Records</h3>
+                <p>Your recorded expenses</p>
+            </div>
+
+        </div>
+
+
+        <table>
+
+            <thead>
+
+                <tr>
+                    <th>Description</th>
+                    <th>Category</th>
+                    <th>Date</th>
+                    <th>Amount</th>
+                </tr>
+
+            </thead>
+
+
+            <tbody>
+
+                {% for expense in expenses %}
+
+                    <tr>
+
+                        <td>{{ expense.description }}</td>
+
+                        <td>
+                            <span class="tag">
+                                {{ expense.category }}
+                            </span>
+                        </td>
+
+                        <td>{{ expense.date }}</td>
+
+                        <td class="amount">
+                            ₱{{ "%.2f"|format(expense.amount) }}
+                        </td>
+
+                    </tr>
+
+                {% else %}
+
+                    <tr>
+                        <td colspan="4" class="empty">
+                            No expenses recorded yet.
+                        </td>
+                    </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </section>
+
+
+    <footer>
+        <p>© 2026 SpendWise | Personal Expense Tracker</p>
+    </footer>
+
+</div>
+
+</body>
+</html>
